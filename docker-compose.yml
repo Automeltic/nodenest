@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: nodenest
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  registry:
+    build:
+      context: .
+      dockerfile: packages/registry/Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      MONGODB_URI: mongodb://mongodb:27017/nodenest
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+    depends_on:
+      - mongodb
+      - redis
+
+  cdn:
+    build:
+      context: .
+      dockerfile: packages/cdn/Dockerfile
+    ports:
+      - "4001:4001"
+    environment:
+      CDN_PORT: 4001
+      REGISTRY_URL: http://registry:4000
+    depends_on:
+      - registry
+
+  editor:
+    build:
+      context: .
+      dockerfile: packages/editor/Dockerfile
+    ports:
+      - "4002:4002"
+    environment:
+      EDITOR_PORT: 4002
+    depends_on:
+      - registry
+
+volumes:
+  mongodb_data:
+  redis_data:

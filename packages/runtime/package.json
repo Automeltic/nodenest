@@ -1,0 +1,17 @@
+{
+  "name": "@nodenest/runtime",
+  "version": "1.0.0",
+  "description": "NodeNest Runtime - Client-side component loader with hot-reload and declarative imports",
+  "main": "dist/index.js",
+  "browser": "dist/nodenest-runtime.min.js",
+  "scripts": {
+    "build": "tsc && node scripts/bundle.js",
+    "test": "jest --passWithNoTests",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.0",
+    "esbuild": "^0.20.2",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "nodenest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A modern web platform that turns front-end design into a reusable, version-controlled ecosystem of micro-components powered by Node.js",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "lint": "npm run lint --workspaces",
+    "clean": "npm run clean --workspaces",
+    "start:registry": "npm run start -w packages/registry",
+    "start:cdn": "npm run start -w packages/cdn",
+    "start:editor": "npm run start -w packages/editor",
+    "cli": "node packages/cli/bin/nodenest.js",
+    "dev": "concurrently \"npm run start:registry\" \"npm run start:cdn\" \"npm run start:editor\"",
+    "publish:all": "npm run build && npm run test && node scripts/publish-all.js"
+  },
+  "devDependencies": {
+    "@types/inquirer": "^9.0.10",
+    "@types/semver": "^7.7.1",
+    "concurrently": "^8.2.2",
+    "typescript": "^5.4.0"
+  }
+}

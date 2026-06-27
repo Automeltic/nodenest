@@ -1,0 +1,127 @@
+name: NodeNest CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+
+env:
+  NODE_VERSION: '20'
+  REGISTRY_URL: http://localhost:4000
+  CDN_URL: http://localhost:4001
+
+jobs:
+  lint-and-test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build --if-present
+      - run: npm test
+
+  registry-tests:
+    name: Registry Tests
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build -w packages/registry
+      - name: Start registry
+        run: |
+          npm run start:registry &
+          sleep 3
+      - name: Test registry health
+        run: |
+          curl -f http://localhost:4000/api/health || exit 1
+      - name: Test registration
+        run: |
+          curl -X POST http://localhost:4000/api/auth/register \
+            -H "Content-Type: application/json" \
+            -d '{"username":"testuser","email":"test@test.com","password":"password123","displayName":"Test User"}'
+      - name: Test component creation
+        run: |
+          TOKEN=$(curl -X POST http://localhost:4000/api/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"email":"test@test.com","password":"password123"}' | jq -r '.token')
+          curl -X POST http://localhost:4000/api/components \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -d '{"name":"test-button","description":"A test button","framework":"react"}'
+
+  cdn-tests:
+    name: CDN Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build -w packages/cdn
+      - name: Start CDN
+        run: |
+          npm run start:cdn &
+          sleep 2
+      - name: Test CDN health
+        run: curl -f http://localhost:4001/health || exit 1
+
+  publish-to-npm:
+    name: Publish to NPM
+    needs: [lint-and-test, registry-tests, cdn-tests]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci
+      - run: npm run build
+      - run: npm publish --workspaces --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  deploy-cdn:
+    name: Deploy CDN
+    needs: [publish-to-npm]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to production CDN
+        run: |
+          echo "Deploying CDN to production..."
+          # Add your deployment target here (e.g., Vercel, Netlify, Cloudflare)
+
+  notify:
+    name: Notify
+    needs: [publish-to-npm, deploy-cdn]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send notification
+        run: |
+          echo "Pipeline completed with status: ${{ job.status }}"

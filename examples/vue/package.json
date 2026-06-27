@@ -1,0 +1,13 @@
+{
+  "name": "example-vue",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@nodenest/sdk": "^1.0.0",
+    "vue": "^3.4.0"
+  },
+  "scripts": {
+    "start": "vite",
+    "build": "vite build"
+  }
+}
